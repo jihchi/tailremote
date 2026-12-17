@@ -39,6 +39,7 @@ typedef struct {
     uint32_t          global_name;
     char              name[64];
     int               refresh_hz;
+    int32_t           x, y, width, height, scale;
 } wl_output_entry_t;
 
 typedef struct {
@@ -147,6 +148,7 @@ static inline bool is_headless_display_id(const char *display_id) {
     return display_id && strcmp(display_id, "TAILREMOTE") == 0;
 }
 
+int tr_wayland_list_displays(tr_display_t *out, int max_out);
 void tr_capture_wake_dpms(void);
 void tr_capture_sync_cursor_hide(tr_capture_t *cap);
 void tr_capture_release_cursor_hide(tr_capture_t *cap);

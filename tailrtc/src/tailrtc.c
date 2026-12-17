@@ -270,7 +270,7 @@ tailrtc_t *tailrtc_create(const tailrtc_config_t *config)
             memset(&bind6, 0, sizeof(bind6));
             bind6.sin6_family = AF_INET6;
             bind6.sin6_addr = in6addr_any;
-            bind6.sin6_port = 0;
+            bind6.sin6_port = htons(rtc->config.bind_port);
             if (bind(rtc->sock, (struct sockaddr *)&bind6, sizeof(bind6)) == 0) {
                 socklen_t alen6 = sizeof(bind6);
                 if (getsockname(rtc->sock, (struct sockaddr *)&bind6, &alen6) == 0) {
@@ -294,7 +294,7 @@ tailrtc_t *tailrtc_create(const tailrtc_config_t *config)
         memset(&bind4, 0, sizeof(bind4));
         bind4.sin_family = AF_INET;
         bind4.sin_addr.s_addr = htonl(INADDR_ANY);
-        bind4.sin_port = 0;
+        bind4.sin_port = htons(rtc->config.bind_port);
         if (bind(rtc->sock, (struct sockaddr *)&bind4, sizeof(bind4)) != 0) {
             tailrtc_destroy(rtc);
             return NULL;

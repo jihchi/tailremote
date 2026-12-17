@@ -305,7 +305,9 @@ void tr_host_handle_offer(tr_host_t *host, tailhttp_conn_t *conn, const tailhttp
         snprintf(ts_ipv4, sizeof(ts_ipv4), "%s", host->ts.ipv4);
         pthread_mutex_unlock(&host->mu);
     }
-    if (!is_direct_req && ts_ipv4[0]) {
+    if (is_direct_req && host->cfg.direct_ip) {
+        host_ips[ip_count++] = host->cfg.direct_ip;
+    } else if (!is_direct_req && ts_ipv4[0]) {
         snprintf(ip_storage[ip_count], 64, "%s", ts_ipv4);
         host_ips[ip_count] = ip_storage[ip_count];
         ip_count++;

@@ -74,7 +74,7 @@ static void on_capture_frame(const tr_frame_t *frame, void *userdata) {
 
         s->enc = tr_encoder_create(&ecfg, on_encoded_packet, s);
         if (!s->enc) {
-            snprintf(s->last_error, sizeof(s->last_error), "Hardware encoder initialization failed");
+            snprintf(s->last_error, sizeof(s->last_error), "Video encoder initialization failed");
             pthread_mutex_unlock(&s->media_mu);
             return;
         }
@@ -313,6 +313,15 @@ tailrtc_t *tr_host_create_rtc(tr_session_t *s) {
     rcfg.mtu = 1200;
     rcfg.tailscale_only = (!s->direct && !s->host->cfg.allow_local_offer) ? 1 : 0;
 
+    if (s->direct && s->host->cfg.direct_ip) {
+        /* Each viewer needs its own socket, including overlapping reconnects. */
+        for (int i = 0; i < TR_MAX_SESSIONS; ++i) {
+            rcfg.bind_port = 17443 + i;
+            tailrtc_t *rtc = tailrtc_create(&rcfg);
+            if (rtc) return rtc;
+        }
+        return NULL;
+    }
     return tailrtc_create(&rcfg);
 }
 

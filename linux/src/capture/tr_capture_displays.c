@@ -17,6 +17,8 @@ enum {
 };
 
 static int run_hyprctl(const char *const argv[], char **out_buf, size_t *out_len) {
+    const char *desktop = getenv("XDG_CURRENT_DESKTOP");
+    if (desktop && strcasestr(desktop, "labwc")) return -1;
     int exit_code = -1;
     int rc = tr_proc_capture(argv, TR_HYPRCTL_TIMEOUT_MS, TR_HYPRCTL_MAX_BYTES,
                              false, out_buf, out_len, &exit_code);
@@ -33,7 +35,7 @@ int tr_capture_list_displays(tr_display_t *out, int max_out) {
     size_t json_len = 0;
     if (run_hyprctl(argv, &json, &json_len) != 0 || !json) {
         free(json);
-        return -1;
+        return tr_wayland_list_displays(out, max_out);
     }
 
     tr_jv_t *root = tr_json_parse(json, json_len);

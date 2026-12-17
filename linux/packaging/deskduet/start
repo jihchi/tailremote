@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+umask 077
+file="$XDG_RUNTIME_DIR/tailremote.token"
+if [ ! -s "$file" ]; then
+    token=$(openssl rand -hex 32)
+    printf '%s' "$token" >"$file"
+fi
+set -- up --no-serve --direct --web-dir /opt/tailremote/web --token-stdin
+if [ -n "${TAILREMOTE_DIRECT_IP:-}" ]; then
+    set -- "$@" --direct-ip "$TAILREMOTE_DIRECT_IP"
+fi
+exec tailremote "$@" <"$file"

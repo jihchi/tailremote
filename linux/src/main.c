@@ -80,6 +80,8 @@ static void print_help(void) {
         "  --web-dir <DIR>             Path to web/ static assets\n"
         "  --headless                  Create a headless Hyprland output if no display exists\n"
         "  --direct                    Direct Network mode (0.0.0.0 + session token auth)\n"
+        "  --direct-ip <IPv4>          Advertise this address and use UDP 17443-17450\n"
+        "  --token-stdin               Read a private token from stdin and hide the viewer URL\n"
         "  --token <TOKEN>             Custom token for --direct mode\n"
         "  --no-serve                  Do not run 'tailscale serve --bg'\n"
         "  --allow-local               Allow WebRTC offers from 127.0.0.1 (testing)\n",
@@ -537,6 +539,7 @@ static int cmd_up(int argc, char **argv) {
     cfg.port = 7442;
     cfg.https_port = TR_TS_DEFAULT_HTTPS_PORT;
 
+    char private_token[66] = {0};
     char default_web[PATH_MAX];
     resolve_default_web_dir(default_web, sizeof(default_web));
     cfg.web_dir = default_web;
@@ -562,6 +565,18 @@ static int cmd_up(int argc, char **argv) {
             cfg.headless = true;
         } else if (strcmp(argv[i], "--direct") == 0) {
             cfg.direct_mode = true;
+        } else if (strcmp(argv[i], "--direct-ip") == 0 && i + 1 < argc) {
+            struct in_addr ip;
+            cfg.direct_ip = argv[++i];
+            if (inet_pton(AF_INET, cfg.direct_ip, &ip) != 1) {
+                fprintf(stderr, "Invalid --direct-ip address\n");
+                return 1;
+            }
+        } else if (strcmp(argv[i], "--token-stdin") == 0) {
+            if (!fgets(private_token, sizeof(private_token), stdin)) return 1;
+            private_token[strcspn(private_token, "\r\n")] = 0;
+            if (!private_token[0] || strlen(private_token) > 64) return 1;
+            cfg.direct_token = private_token;
         } else if (strcmp(argv[i], "--token") == 0 && i + 1 < argc) {
             cfg.direct_token = argv[++i];
         } else if (strcmp(argv[i], "--no-serve") == 0) {
@@ -599,9 +614,9 @@ static int cmd_up(int argc, char **argv) {
     printf("  Local HTTP: http://%s:%u\n",
            cfg.direct_mode ? "0.0.0.0" : "127.0.0.1",
            (unsigned)tr_host_http_port(host));
-    printf("  Viewer URL: %s\n", tr_host_url(host));
-    if (cfg.direct_mode) {
-        printf("  Auth Token: %s\n", tr_host_direct_token(host));
+    if (!private_token[0]) {
+        printf("  Viewer URL: %s\n", tr_host_url(host));
+        if (cfg.direct_mode) printf("  Auth Token: %s\n", tr_host_direct_token(host));
     }
     printf("Press Ctrl+C to stop.\n");
     fflush(stdout);

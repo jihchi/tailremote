@@ -56,10 +56,25 @@ static const tr_encoder_ops_t k_vaapi_ops = {
 };
 #endif
 
+#ifdef TAILREMOTE_HAS_X264
+extern void *tr_x264_create(const tr_encoder_cfg_t *, tr_packet_cb, void *);
+extern int tr_x264_encode(void *, const tr_frame_t *, bool);
+extern int tr_x264_set_bitrate(void *, uint32_t);
+extern void tr_x264_destroy(void *);
+static const char *software_name(const void *ctx) { (void)ctx; return "x264"; }
+static const tr_encoder_ops_t k_x264_ops = {
+    .create = tr_x264_create, .encode = tr_x264_encode, .set_bitrate = tr_x264_set_bitrate,
+    .destroy = tr_x264_destroy, .backend_name = software_name,
+};
+#endif
+
 static const tr_encoder_ops_t *const k_backends[] = {
     &k_nvenc_ops,
 #ifdef TAILREMOTE_HAS_VAAPI
     &k_vaapi_ops,
+#endif
+#ifdef TAILREMOTE_HAS_X264
+    &k_x264_ops,
 #endif
 };
 
@@ -138,6 +153,10 @@ void tr_encoder_probe(tr_encoder_probe_t *out) {
         out->backend = "vaapi";
         return;
     }
+#endif
+#ifdef TAILREMOTE_HAS_X264
+    out->backend = "x264";
+    out->h264 = true;
 #endif
 }
 

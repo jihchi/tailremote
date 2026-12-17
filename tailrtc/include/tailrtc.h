@@ -27,6 +27,7 @@ typedef struct tailrtc_config_s {
     uint32_t min_bitrate_bps;
     uint16_t mtu;
     int tailscale_only; /* 0 = allow any peer (direct/loopback), 1 = Tailscale CGNAT/ULA only */
+    uint16_t bind_port; /* UDP port in host order; 0 lets the OS choose. */
 } tailrtc_config_t;
 
 typedef struct tailrtc_video_frame_s {

@@ -336,14 +336,19 @@ void tr_capture_release_dmabufs(tr_capture_t *cap) {
 static void output_handle_geometry(void *data, struct wl_output *o, int32_t x, int32_t y,
                                    int32_t pw, int32_t ph, int32_t subpixel,
                                    const char *make, const char *model, int32_t transform) {
-    (void)data; (void)o; (void)x; (void)y; (void)pw; (void)ph;
+    wl_output_entry_t *entry = data;
+    entry->x = x;
+    entry->y = y;
+    (void)o; (void)pw; (void)ph;
     (void)subpixel; (void)make; (void)model; (void)transform;
 }
 static void output_handle_mode(void *data, struct wl_output *o, uint32_t flags,
                                int32_t w, int32_t h, int32_t refresh) {
-    (void)o; (void)w; (void)h;
+    (void)o;
     wl_output_entry_t *entry = (wl_output_entry_t *)data;
-    if ((flags & WL_OUTPUT_MODE_CURRENT) && refresh > 0) {
+    if (flags & WL_OUTPUT_MODE_CURRENT) {
+        entry->width = w;
+        entry->height = h;
         entry->refresh_hz = (refresh + 500) / 1000;
     }
 }
@@ -351,7 +356,8 @@ static void output_handle_done(void *data, struct wl_output *o) {
     (void)data; (void)o;
 }
 static void output_handle_scale(void *data, struct wl_output *o, int32_t factor) {
-    (void)data; (void)o; (void)factor;
+    (void)o;
+    ((wl_output_entry_t *)data)->scale = factor;
 }
 static void output_handle_name(void *data, struct wl_output *o, const char *name) {
     (void)o;
@@ -417,6 +423,35 @@ static const struct wl_registry_listener k_registry_listener = {
     .global        = registry_handle_global,
     .global_remove = registry_handle_global_remove,
 };
+
+/* Read existing outputs without creating or taking ownership of a monitor. */
+int tr_wayland_list_displays(tr_display_t *out, int max_out) {
+    tr_capture_t cap = {.drm_fd = -1};
+    for (int i = 0; i < TR_BUF_SLOTS; ++i) {
+        cap.bufs[i].fd = cap.dmabufs[i].fd = -1;
+    }
+    cap.dpy = wl_display_connect(NULL);
+    if (!cap.dpy) return -1;
+    int count = -1;
+    cap.registry = wl_display_get_registry(cap.dpy);
+    if (cap.registry && wl_registry_add_listener(cap.registry, &k_registry_listener, &cap) == 0 &&
+        wl_display_roundtrip(cap.dpy) >= 0 && wl_display_roundtrip(cap.dpy) >= 0) {
+        count = 0;
+        for (int i = 0; i < cap.output_count && count < max_out; ++i) {
+            const wl_output_entry_t *e = &cap.outputs[i];
+            if (!e->name[0] || e->width <= 0 || e->height <= 0) continue;
+            tr_display_t *d = &out[count];
+            *d = (tr_display_t){.x=e->x, .y=e->y, .width=e->width, .height=e->height,
+                                .scale=e->scale > 0 ? e->scale : 1, .refresh_hz=e->refresh_hz,
+                                .primary=count == 0};
+            snprintf(d->id, sizeof(d->id), "%s", e->name);
+            snprintf(d->name, sizeof(d->name), "%s", e->name);
+            ++count;
+        }
+    }
+    tr_capture_close_wayland(&cap);
+    return count;
+}
 
 /* zwlr_screencopy_frame_v1 listener */
 static void submit_frame_copy(tr_capture_t *cap) {

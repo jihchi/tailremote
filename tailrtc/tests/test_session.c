@@ -1169,6 +1169,18 @@ int main(void)
 #endif
     CHECK(tailrtc_srtp_global_init() == 0);
 
+    /* Published Docker ports must match the advertised ICE candidate. */
+    tailrtc_config_t cfg = {0};
+    tailrtc_t *rtc = tailrtc_create(&cfg);
+    CHECK(rtc != NULL);
+    cfg.bind_port = tailrtc_local_port(rtc);
+    CHECK(cfg.bind_port != 0);
+    tailrtc_destroy(rtc);
+    rtc = tailrtc_create(&cfg);
+    CHECK(rtc != NULL);
+    CHECK(tailrtc_local_port(rtc) == cfg.bind_port);
+    tailrtc_destroy(rtc);
+
     /* Scenario 1: Normal teardown after peer DTLS close_notify + PLI + oversized DTLS guard */
     run_session_scenario(0);
 
